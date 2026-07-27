@@ -1,9 +1,9 @@
 from uuid import uuid4
 
 from app.schemas.scans import EmailScanRequest, EmailScanResponse, EvidenceItem, HighlightedPhrase
+from app.services.ai import EmailPhishingDetectionService, RiskScoringEngine, build_ai_output
 from app.services.explanation_service import ExplanationService
 from app.services.url_scanner import SHORTENER_DOMAINS
-from app.utils.risk import clamp_score, classify_risk, confidence_from_score
 from app.utils.text import extract_urls, find_phrases, host_from_url
 
 
@@ -65,8 +65,15 @@ TRUSTED_DOMAINS = {"sbi.co.in", "onlinesbi.sbi", "sebi.gov.in", "investor.sebi.g
 
 
 class EmailScannerService:
-    def __init__(self, explanation_service: ExplanationService | None = None) -> None:
+    def __init__(
+        self,
+        explanation_service: ExplanationService | None = None,
+        phishing_service: EmailPhishingDetectionService | None = None,
+        risk_engine: RiskScoringEngine | None = None,
+    ) -> None:
         self.explanation_service = explanation_service or ExplanationService()
+        self.phishing_service = phishing_service or EmailPhishingDetectionService()
+        self.risk_engine = risk_engine or RiskScoringEngine()
 
     def scan(self, payload: EmailScanRequest) -> EmailScanResponse:
         full_text = " ".join(part for part in [payload.subject or "", payload.content] if part)
@@ -166,14 +173,29 @@ class EmailScannerService:
                     18,
                 )
 
-        score = clamp_score(sum(item.weight for item in indicators) or 8)
-        threat_level = classify_risk(score)
-        reasons = [indicator.detail for indicator in indicators] or [
-            "The email does not contain common phishing language, risky links, or suspicious attachments."
-        ]
+        safe_reason = "The email does not contain common phishing language, risky links, or suspicious attachments."
+        ai_prediction = self.phishing_service.predict(
+            subject=payload.subject,
+            sender=payload.sender,
+            content=payload.content,
+            attachments=payload.attachments,
+            indicators=indicators,
+        )
+        assessment = self.risk_engine.assess(
+            base_score=sum(item.weight for item in indicators) or 8,
+            indicators=indicators,
+            ai_prediction=ai_prediction,
+            safe_reason=safe_reason,
+        )
+
+        score = assessment.risk_score
+        threat_level = assessment.threat_level
+        reasons = assessment.reasons
         threat_type = self._threat_type(indicators)
+        if not indicators and score >= 35:
+            threat_type = ai_prediction.threat
         recommendation = self._recommend(threat_level)
-        confidence = confidence_from_score(score, len(indicators))
+        confidence = assessment.confidence
 
         explanation = self.explanation_service.build_explanation(
             scan_type="email",
@@ -197,10 +219,19 @@ class EmailScannerService:
             indicators=indicators,
             recommendation=recommendation,
             explanation=explanation,
+            ai_output=build_ai_output(
+                threat=threat_type,
+                confidence=confidence,
+                risk_score=score,
+                reason=assessment.reason,
+                recommendation=recommendation,
+            ),
             metadata={
                 "character_count": len(payload.content),
                 "attachment_count": len(payload.attachments),
                 "url_count": len(urls),
+                "ai_prediction": ai_prediction.to_output(),
+                "risk_assessment": assessment.metadata,
             },
         )
 

@@ -2,10 +2,15 @@ from pathlib import Path
 from uuid import uuid4
 
 from app.schemas.scans import EvidenceItem, HighlightedPhrase, ImageScanResponse
+from app.services.ai import (
+    EmailPhishingDetectionService,
+    OCRExtractionService,
+    RiskScoringEngine,
+    build_ai_output,
+)
 from app.services.email_scanner import SIGNAL_GROUPS
 from app.services.explanation_service import ExplanationService
 from app.utils.images import image_dimensions
-from app.utils.risk import clamp_score, classify_risk, confidence_from_score
 from app.utils.text import extract_urls, find_phrases
 
 
@@ -27,8 +32,17 @@ IMAGE_AD_PHRASES = [
 
 
 class ImageScannerService:
-    def __init__(self, explanation_service: ExplanationService | None = None) -> None:
+    def __init__(
+        self,
+        explanation_service: ExplanationService | None = None,
+        ocr_service: OCRExtractionService | None = None,
+        text_phishing_service: EmailPhishingDetectionService | None = None,
+        risk_engine: RiskScoringEngine | None = None,
+    ) -> None:
         self.explanation_service = explanation_service or ExplanationService()
+        self.ocr_service = ocr_service or OCRExtractionService()
+        self.text_phishing_service = text_phishing_service or EmailPhishingDetectionService()
+        self.risk_engine = risk_engine or RiskScoringEngine()
 
     def scan(
         self,
@@ -39,7 +53,12 @@ class ImageScannerService:
         ocr_text: str | None = None,
     ) -> ImageScanResponse:
         width, height = image_dimensions(content)
-        extracted_text = (ocr_text or "").strip()
+        ocr_result = (
+            self.ocr_service.from_provided_text(ocr_text)
+            if ocr_text is not None
+            else self.ocr_service.extract(file_name=file_name, content=content)
+        )
+        extracted_text = ocr_result.text.strip()
         searchable_text = " ".join([Path(file_name).stem.replace("_", " "), extracted_text]).strip()
         indicators: list[EvidenceItem] = []
 
@@ -89,19 +108,34 @@ class ImageScannerService:
             add(
                 "ocr_fallback",
                 "OCR text unavailable",
-                "Text extraction was not provided, so the scan used image metadata and filename heuristics.",
+                ocr_result.reason,
                 "info",
                 4,
             )
 
-        score = clamp_score(sum(item.weight for item in indicators) or 8)
-        threat_level = classify_risk(score)
-        reasons = [indicator.detail for indicator in indicators] or [
-            "The image did not reveal common fake-investment or phishing indicators."
-        ]
+        safe_reason = "The image did not reveal common fake-investment or phishing indicators."
+        ai_prediction = self.text_phishing_service.predict(
+            subject=file_name,
+            sender=None,
+            content=searchable_text or file_name,
+            attachments=[],
+            indicators=indicators,
+        )
+        assessment = self.risk_engine.assess(
+            base_score=sum(item.weight for item in indicators) or 8,
+            indicators=indicators,
+            ai_prediction=ai_prediction,
+            safe_reason=safe_reason,
+        )
+
+        score = assessment.risk_score
+        threat_level = assessment.threat_level
+        reasons = assessment.reasons
         threat_type = self._threat_type(indicators)
+        if not indicators and score >= 35:
+            threat_type = ai_prediction.threat
         recommendation = self._recommend(threat_level)
-        confidence = confidence_from_score(score, len(indicators))
+        confidence = assessment.confidence
         fraud_probability = round(score / 100, 2)
 
         explanation = self.explanation_service.build_explanation(
@@ -119,7 +153,7 @@ class ImageScannerService:
             image_width=width,
             image_height=height,
             extracted_text=extracted_text,
-            ocr_status="completed" if extracted_text else "fallback",
+            ocr_status=ocr_result.status,
             fraud_probability=fraud_probability,
             risk_score=score,
             threat_level=threat_level,
@@ -129,9 +163,25 @@ class ImageScannerService:
             indicators=indicators,
             recommendation=recommendation,
             explanation=explanation,
+            ai_output=build_ai_output(
+                threat=threat_type,
+                confidence=confidence,
+                risk_score=score,
+                reason=assessment.reason,
+                recommendation=recommendation,
+            ),
             metadata={
                 "file_size_bytes": len(content),
                 "url_count": len(urls),
+                "ocr": {
+                    "engine": ocr_result.engine,
+                    "source": ocr_result.source,
+                    "confidence": ocr_result.confidence,
+                    "reason": ocr_result.reason,
+                    "details": ocr_result.metadata,
+                },
+                "ai_prediction": ai_prediction.to_output(),
+                "risk_assessment": assessment.metadata,
                 "highlighted_phrases": [
                     HighlightedPhrase(phrase=phrase, category="Image fraud", severity="high").model_dump()
                     for phrase in phrase_hits

@@ -78,6 +78,7 @@ class BaseScanResponse(BaseModel):
     indicators: list[EvidenceItem]
     recommendation: str
     explanation: str
+    ai_output: dict[str, Any] = Field(default_factory=dict)
     metadata: dict[str, Any] = Field(default_factory=dict)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 

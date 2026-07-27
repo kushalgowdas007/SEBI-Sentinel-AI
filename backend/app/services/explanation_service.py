@@ -1,7 +1,11 @@
 from app.schemas.scans import ThreatLevel
+from app.services.ai.gemini_explanation import GeminiExplanationService
 
 
 class ExplanationService:
+    def __init__(self, gemini_service: GeminiExplanationService | None = None) -> None:
+        self.gemini_service = gemini_service or GeminiExplanationService()
+
     def build_explanation(
         self,
         *,
@@ -11,11 +15,10 @@ class ExplanationService:
         reasons: list[str],
         recommendation: str,
     ) -> str:
-        if not reasons:
-            return f"No major {scan_type} fraud signals were detected. {recommendation}"
-
-        primary_reason = reasons[0].rstrip(".")
-        return (
-            f"This {scan_type} was classified as {threat_level.value} risk for {threat_type}. "
-            f"{primary_reason}. {recommendation}"
+        return self.gemini_service.explain(
+            scan_type=scan_type,
+            threat_type=threat_type,
+            threat_level=threat_level,
+            reasons=reasons,
+            recommendation=recommendation,
         )
