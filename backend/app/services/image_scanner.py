@@ -138,13 +138,14 @@ class ImageScannerService:
         confidence = assessment.confidence
         fraud_probability = round(score / 100, 2)
 
-        explanation = self.explanation_service.build_explanation(
+        explainable_ai = self.explanation_service.build_panel(
             scan_type="image",
             threat_type=threat_type,
             threat_level=threat_level,
             reasons=reasons,
             recommendation=recommendation,
         )
+        explanation = explainable_ai["markdown"]
 
         return ImageScanResponse(
             scan_id=str(uuid4()),
@@ -163,6 +164,7 @@ class ImageScannerService:
             indicators=indicators,
             recommendation=recommendation,
             explanation=explanation,
+            explainable_ai=explainable_ai,
             ai_output=build_ai_output(
                 threat=threat_type,
                 confidence=confidence,

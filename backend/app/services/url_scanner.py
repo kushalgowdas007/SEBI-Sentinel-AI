@@ -165,13 +165,14 @@ class URLScannerService:
         confidence = assessment.confidence
         recommendation = self._recommend(threat_level)
 
-        explanation = self.explanation_service.build_explanation(
+        explainable_ai = self.explanation_service.build_panel(
             scan_type="URL",
             threat_type=threat_type,
             threat_level=threat_level,
             reasons=reasons,
             recommendation=recommendation,
         )
+        explanation = explainable_ai["markdown"]
 
         return URLScanResponse(
             scan_id=str(uuid4()),
@@ -185,6 +186,7 @@ class URLScannerService:
             indicators=indicators,
             recommendation=recommendation,
             explanation=explanation,
+            explainable_ai=explainable_ai,
             ai_output=build_ai_output(
                 threat=threat_type,
                 confidence=confidence,

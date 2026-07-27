@@ -1,3 +1,5 @@
+import json
+
 from app.config import get_settings
 from app.schemas.scans import ThreatLevel
 
@@ -19,6 +21,23 @@ class GeminiExplanationService:
         reasons: list[str],
         recommendation: str,
     ) -> str:
+        return self.build_panel(
+            scan_type=scan_type,
+            threat_type=threat_type,
+            threat_level=threat_level,
+            reasons=reasons,
+            recommendation=recommendation,
+        )["markdown"]
+
+    def build_panel(
+        self,
+        *,
+        scan_type: str,
+        threat_type: str,
+        threat_level: ThreatLevel,
+        reasons: list[str],
+        recommendation: str,
+    ) -> dict[str, str]:
         fallback = self._fallback_explanation(
             scan_type=scan_type,
             threat_type=threat_type,
@@ -50,7 +69,7 @@ class GeminiExplanationService:
             self._unavailable_reason = f"Gemini generation failed: {exc}"
             return fallback
 
-        return text or fallback
+        return self._parse_panel(text, fallback)
 
     def _get_model(self):
         if self._model is not None:
@@ -81,7 +100,8 @@ class GeminiExplanationService:
         joined_reasons = "\n".join(f"- {reason}" for reason in reasons[:6])
         return (
             "You are an investor protection analyst for SEBI Sentinel AI. "
-            "Write a concise, plain-English explanation in two short sentences. "
+            "Return only valid JSON with keys summary, reason, threat_explanation, "
+            "and recommendation. Each value must be concise, professional markdown-safe text. "
             "Avoid unsupported claims and do not mention internal model names.\n\n"
             f"Scan type: {scan_type}\n"
             f"Threat: {threat_type}\n"
@@ -90,20 +110,91 @@ class GeminiExplanationService:
             f"Recommendation: {recommendation}"
         )
 
-    @staticmethod
+    def _parse_panel(self, text: str, fallback: dict[str, str]) -> dict[str, str]:
+        if not text:
+            return fallback
+
+        cleaned = text.strip()
+        if cleaned.startswith("```"):
+            cleaned = cleaned.strip("`").removeprefix("json").strip()
+
+        try:
+            payload = json.loads(cleaned)
+        except json.JSONDecodeError:
+            panel = dict(fallback)
+            panel["threat_explanation"] = text
+            panel["markdown"] = self._markdown(
+                summary=panel["summary"],
+                reason=panel["reason"],
+                threat_explanation=panel["threat_explanation"],
+                recommendation=panel["recommendation"],
+            )
+            panel["provider"] = "gemini"
+            return panel
+
+        panel = {
+            "summary": str(payload.get("summary") or fallback["summary"]).strip(),
+            "reason": str(payload.get("reason") or fallback["reason"]).strip(),
+            "threat_explanation": str(
+                payload.get("threat_explanation") or fallback["threat_explanation"]
+            ).strip(),
+            "recommendation": str(payload.get("recommendation") or fallback["recommendation"]).strip(),
+            "provider": "gemini",
+        }
+        panel["markdown"] = self._markdown(
+            summary=panel["summary"],
+            reason=panel["reason"],
+            threat_explanation=panel["threat_explanation"],
+            recommendation=panel["recommendation"],
+        )
+        return panel
+
+    @classmethod
     def _fallback_explanation(
+        cls,
         *,
         scan_type: str,
         threat_type: str,
         threat_level: ThreatLevel,
         reasons: list[str],
         recommendation: str,
-    ) -> str:
-        if not reasons:
-            return f"No major {scan_type} fraud signals were detected. {recommendation}"
+    ) -> dict[str, str]:
+        primary_reason = (
+            reasons[0].rstrip(".")
+            if reasons
+            else f"No major {scan_type} fraud signals were detected"
+        )
+        summary = f"{scan_type.title()} scan completed with {threat_level.value} risk."
+        threat_explanation = (
+            f"The scan was classified as **{threat_type}** because the analysis found "
+            f"evidence consistent with a {threat_level.value.lower()} risk pattern."
+        )
+        panel = {
+            "summary": summary,
+            "reason": primary_reason,
+            "threat_explanation": threat_explanation,
+            "recommendation": recommendation,
+            "provider": "fallback",
+        }
+        panel["markdown"] = cls._markdown(
+            summary=summary,
+            reason=primary_reason,
+            threat_explanation=threat_explanation,
+            recommendation=recommendation,
+        )
+        return panel
 
-        primary_reason = reasons[0].rstrip(".")
+    @staticmethod
+    def _markdown(
+        *,
+        summary: str,
+        reason: str,
+        threat_explanation: str,
+        recommendation: str,
+    ) -> str:
         return (
-            f"This {scan_type} was classified as {threat_level.value} risk for {threat_type}. "
-            f"{primary_reason}. {recommendation}"
+            f"### Summary\n{summary}\n\n"
+            f"### Reason\n{reason}\n\n"
+            f"### Threat Explanation\n{threat_explanation}\n\n"
+            f"### Recommendation\n{recommendation}"
         )

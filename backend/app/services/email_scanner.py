@@ -197,13 +197,14 @@ class EmailScannerService:
         recommendation = self._recommend(threat_level)
         confidence = assessment.confidence
 
-        explanation = self.explanation_service.build_explanation(
+        explainable_ai = self.explanation_service.build_panel(
             scan_type="email",
             threat_type=threat_type,
             threat_level=threat_level,
             reasons=reasons,
             recommendation=recommendation,
         )
+        explanation = explainable_ai["markdown"]
 
         return EmailScanResponse(
             scan_id=str(uuid4()),
@@ -219,6 +220,7 @@ class EmailScannerService:
             indicators=indicators,
             recommendation=recommendation,
             explanation=explanation,
+            explainable_ai=explainable_ai,
             ai_output=build_ai_output(
                 threat=threat_type,
                 confidence=confidence,

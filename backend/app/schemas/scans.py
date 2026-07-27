@@ -65,6 +65,15 @@ class HighlightedPhrase(BaseModel):
     severity: Literal["low", "medium", "high", "critical"]
 
 
+class ExplainableAIOutput(BaseModel):
+    summary: str
+    reason: str
+    threat_explanation: str
+    recommendation: str
+    markdown: str
+    provider: str = "fallback"
+
+
 class BaseScanResponse(BaseModel):
     model_config = ConfigDict(use_enum_values=True)
 
@@ -78,6 +87,7 @@ class BaseScanResponse(BaseModel):
     indicators: list[EvidenceItem]
     recommendation: str
     explanation: str
+    explainable_ai: ExplainableAIOutput | None = None
     ai_output: dict[str, Any] = Field(default_factory=dict)
     metadata: dict[str, Any] = Field(default_factory=dict)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
