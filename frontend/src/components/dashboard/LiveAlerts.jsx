@@ -35,7 +35,7 @@ export function LiveAlerts({ reports = [], recentScans = [], loading = false }) 
                 />
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-sm font-semibold text-slate-100">{alert.threat_level}</p>
-                  <span className="rounded-md bg-white/8 px-2 py-1 text-xs text-slate-300">
+                  <span className="rounded-md bg-white/[0.08] px-2 py-1 text-xs text-slate-300">
                     Risk {alert.risk_score}
                   </span>
                 </div>

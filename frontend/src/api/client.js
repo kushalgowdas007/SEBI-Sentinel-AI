@@ -10,10 +10,16 @@ export const apiClient = axios.create({
   },
 });
 
+apiClient.interceptors.request.use((config) => ({
+  ...config,
+  baseURL: localStorage.getItem("sentinel:apiBaseUrl") || env.apiBaseUrl,
+}));
+
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     const message =
+      error.response?.data?.error ||
       error.response?.data?.detail ||
       error.response?.data?.message ||
       error.message ||

@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
@@ -9,8 +11,15 @@ from app.config import get_settings
 from app.utils.exceptions import SentinelError
 
 
+logger = logging.getLogger("sebi_sentinel")
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
+    logging.basicConfig(
+        level=logging.INFO if settings.environment != "test" else logging.WARNING,
+        format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+    )
 
     app = FastAPI(
         title=settings.app_name,
@@ -31,7 +40,8 @@ def create_app() -> FastAPI:
     app.include_router(reports.router)
 
     @app.exception_handler(SentinelError)
-    async def sentinel_error_handler(_: Request, exc: SentinelError) -> JSONResponse:
+    async def sentinel_error_handler(request: Request, exc: SentinelError) -> JSONResponse:
+        logger.warning("Handled application error on %s: %s", request.url.path, exc.message)
         return JSONResponse(
             status_code=exc.status_code,
             content={
@@ -41,7 +51,8 @@ def create_app() -> FastAPI:
         )
 
     @app.exception_handler(RequestValidationError)
-    async def validation_error_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
+    async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+        logger.warning("Validation error on %s: %s", request.url.path, exc.errors())
         return JSONResponse(
             status_code=422,
             content={
@@ -51,7 +62,8 @@ def create_app() -> FastAPI:
         )
 
     @app.exception_handler(Exception)
-    async def unhandled_error_handler(_: Request, exc: Exception) -> JSONResponse:
+    async def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
+        logger.exception("Unhandled error on %s", request.url.path, exc_info=exc)
         return JSONResponse(
             status_code=500,
             content={

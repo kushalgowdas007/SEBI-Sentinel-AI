@@ -37,10 +37,14 @@ class ReportRepository:
                     recommendation TEXT NOT NULL,
                     reasons_json TEXT NOT NULL,
                     indicators_json TEXT NOT NULL,
+                    explanation_text TEXT NOT NULL DEFAULT '',
+                    explainable_ai_json TEXT NOT NULL DEFAULT '{}',
                     created_at TEXT NOT NULL
                 )
                 """
             )
+            self._ensure_column(connection, "explanation_text", "TEXT NOT NULL DEFAULT ''")
+            self._ensure_column(connection, "explainable_ai_json", "TEXT NOT NULL DEFAULT '{}'")
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS idx_scans_created_at ON scans(created_at DESC)"
             )
@@ -64,9 +68,11 @@ class ReportRepository:
                     recommendation,
                     reasons_json,
                     indicators_json,
+                    explanation_text,
+                    explainable_ai_json,
                     created_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     payload["scan_id"],
@@ -79,6 +85,8 @@ class ReportRepository:
                     payload["recommendation"],
                     json.dumps(payload["reasons"]),
                     json.dumps(payload["indicators"]),
+                    payload.get("explanation", ""),
+                    json.dumps(payload.get("explainable_ai") or {}),
                     payload["created_at"],
                 ),
             )
@@ -140,5 +148,13 @@ class ReportRepository:
             recommendation=row["recommendation"],
             reasons_json=row["reasons_json"],
             indicators_json=row["indicators_json"],
+            explanation_text=row["explanation_text"],
+            explainable_ai_json=row["explainable_ai_json"],
             created_at=datetime.fromisoformat(row["created_at"].replace("Z", "+00:00")),
         )
+
+    @staticmethod
+    def _ensure_column(connection: sqlite3.Connection, name: str, definition: str) -> None:
+        columns = {row["name"] for row in connection.execute("PRAGMA table_info(scans)").fetchall()}
+        if name not in columns:
+            connection.execute(f"ALTER TABLE scans ADD COLUMN {name} {definition}")

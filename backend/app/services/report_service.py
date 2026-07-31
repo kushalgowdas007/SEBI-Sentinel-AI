@@ -61,4 +61,14 @@ class ReportService:
             threat_level=ThreatLevel(record.threat_level),
             recommendation=record.recommendation,
             reasons=json.loads(record.reasons_json),
+            explanation=record.explanation_text,
+            explainable_ai=ReportService._load_explainable_ai(record.explainable_ai_json),
         )
+
+    @staticmethod
+    def _load_explainable_ai(value: str):
+        try:
+            payload = json.loads(value or "{}")
+        except json.JSONDecodeError:
+            return None
+        return payload or None

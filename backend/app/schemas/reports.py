@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.schemas.scans import ScanType, ThreatLevel
+from app.schemas.scans import ExplainableAIOutput, ScanType, ThreatLevel
 
 
 class ReportSummary(BaseModel):
@@ -32,6 +32,8 @@ class IncidentReport(BaseModel):
     threat_level: ThreatLevel
     recommendation: str
     reasons: list[str]
+    explanation: str = ""
+    explainable_ai: ExplainableAIOutput | None = None
 
 
 class ReportsResponse(BaseModel):

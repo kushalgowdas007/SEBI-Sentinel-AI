@@ -14,7 +14,7 @@ export function MetricCard({
   return (
     <DashboardCard className="dashboard-enter min-h-[156px]">
       <div className="flex items-start justify-between gap-4">
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-white/8">
+        <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-white/[0.08]">
           {Icon ? <Icon className={`h-5 w-5 ${accent}`} aria-hidden="true" /> : null}
         </div>
         {trend ? (

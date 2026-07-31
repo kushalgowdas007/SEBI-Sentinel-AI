@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { apiClient } from "@/api/client";
+import { getDashboard, getReports } from "@/api/sentinelApi";
 
 const initialState = {
   dashboard: null,
@@ -10,8 +10,10 @@ const initialState = {
   refreshedAt: null,
 };
 
-export function useDashboardData({ refreshMs = 30000 } = {}) {
+export function useDashboardData({ refreshMs } = {}) {
   const [state, setState] = useState(initialState);
+  const configuredRefreshMs =
+    refreshMs ?? Math.max(5, Number(localStorage.getItem("sentinel:autoRefresh") || 30)) * 1000;
 
   const load = useCallback(async ({ silent = false } = {}) => {
     setState((current) => ({
@@ -22,13 +24,13 @@ export function useDashboardData({ refreshMs = 30000 } = {}) {
 
     try {
       const [dashboardResponse, reportsResponse] = await Promise.all([
-        apiClient.get("/dashboard"),
-        apiClient.get("/reports", { params: { limit: 12 } }),
+        getDashboard(),
+        getReports({ limit: 12 }),
       ]);
 
       setState({
-        dashboard: dashboardResponse.data,
-        reports: reportsResponse.data?.items || [],
+        dashboard: dashboardResponse,
+        reports: reportsResponse?.items || [],
         loading: false,
         error: "",
         refreshedAt: new Date(),
@@ -44,13 +46,19 @@ export function useDashboardData({ refreshMs = 30000 } = {}) {
 
   useEffect(() => {
     load();
-    if (!refreshMs) {
+    if (!configuredRefreshMs) {
       return undefined;
     }
 
-    const timer = window.setInterval(() => load({ silent: true }), refreshMs);
+    const timer = window.setInterval(() => load({ silent: true }), configuredRefreshMs);
     return () => window.clearInterval(timer);
-  }, [load, refreshMs]);
+  }, [load, configuredRefreshMs]);
+
+  useEffect(() => {
+    const refreshOnDemoChange = () => load({ silent: true });
+    window.addEventListener("sentinel-demo-change", refreshOnDemoChange);
+    return () => window.removeEventListener("sentinel-demo-change", refreshOnDemoChange);
+  }, [load]);
 
   return { ...state, refresh: load };
 }

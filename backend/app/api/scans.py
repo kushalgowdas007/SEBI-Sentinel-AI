@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, File, Form, UploadFile, status
 
 from app.schemas.scans import EmailScanRequest, EmailScanResponse, ImageScanResponse, URLScanRequest, URLScanResponse
@@ -9,6 +11,7 @@ from app.utils.images import validate_image_upload
 
 
 router = APIRouter(tags=["Scans"])
+logger = logging.getLogger("sebi_sentinel.scans")
 
 url_scanner = URLScannerService()
 email_scanner = EmailScannerService()
@@ -31,6 +34,7 @@ async def scan_url(
 ) -> URLScanResponse:
     result = url_scanner.scan(payload.url)
     report_service.save_scan(result, input_summary=result.scanned_url)
+    logger.info("URL scan completed scan_id=%s risk_score=%s threat=%s", result.scan_id, result.risk_score, result.threat_type)
     return result
 
 
@@ -47,6 +51,12 @@ async def scan_email(
     result = email_scanner.scan(payload)
     input_summary = payload.subject or payload.sender or payload.content[:120]
     report_service.save_scan(result, input_summary=input_summary)
+    logger.info(
+        "Email scan completed scan_id=%s risk_score=%s threat=%s",
+        result.scan_id,
+        result.risk_score,
+        result.threat_type,
+    )
     return result
 
 
@@ -70,4 +80,10 @@ async def scan_image(
         ocr_text=ocr_text,
     )
     report_service.save_scan(result, input_summary=result.file_name)
+    logger.info(
+        "Image scan completed scan_id=%s risk_score=%s threat=%s",
+        result.scan_id,
+        result.risk_score,
+        result.threat_type,
+    )
     return result
