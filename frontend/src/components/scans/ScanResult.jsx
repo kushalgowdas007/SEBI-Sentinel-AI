@@ -45,8 +45,14 @@ export function ScanResult({ result, onDownload }) {
           </button>
         </div>
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-3">
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <Metric label="Threat" value={result.ai_output?.Threat || result.threat_type} />
+          <Metric label="Category" value={result.category || result.metadata?.category || result.threat_type} />
+          <Metric
+            label="Safe to Visit"
+            value={typeof result.safe_to_visit === "boolean" ? (result.safe_to_visit ? "Yes" : "No") : "Review"}
+            accent={result.safe_to_visit ? "#22c55e" : "#ef4444"}
+          />
           <Metric label="Confidence" value={`${Math.round((result.confidence || 0) * 100)}%`} />
           <Metric label="Risk Score" value={result.risk_score} accent={color} />
         </div>

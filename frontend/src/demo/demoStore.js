@@ -113,9 +113,9 @@ function buildUrlScan(url, { sourceLabel }) {
   const lowered = url.toLowerCase();
   const risky = scoreText(lowered) + (lowered.startsWith("http://") ? 18 : 0) + (lowered.includes("bit.ly") ? 18 : 0);
   const score = clamp(risky || 14);
-  const threatType = score >= 60 ? "Suspicious investment phishing URL" : "No URL threat detected";
+  const threatType = score >= 51 ? "Suspicious investment phishing URL" : "No URL threat detected";
   const reasons =
-    score >= 60
+    score >= 51
       ? ["URL contains brand impersonation, verification language, or obfuscation patterns."]
       : ["URL does not contain high-risk phishing indicators in demo analysis."];
   return buildScan({
@@ -123,15 +123,17 @@ function buildUrlScan(url, { sourceLabel }) {
     input: url,
     threatType,
     riskScore: score,
-    confidence: score >= 60 ? 0.94 : 0.72,
+    confidence: score >= 51 ? 0.94 : 0.72,
     reasons,
     recommendation:
-      score >= 60
+      score >= 51
         ? "Block this URL and verify the destination through official SEBI or SBI channels."
         : "No immediate action required. Continue normal browsing safeguards.",
     extra: {
       scanned_url: url,
       normalized_host: safeHost(url),
+      category: score >= 51 ? "Phishing" : "Safe",
+      safe_to_visit: score < 26,
       metadata: { demo_source: sourceLabel },
     },
   });
@@ -140,10 +142,10 @@ function buildUrlScan(url, { sourceLabel }) {
 function buildEmailScan(payload, { sourceLabel }) {
   const text = [payload.sender, payload.subject, payload.content, ...(payload.attachments || [])].join(" ");
   const score = clamp(scoreText(text) + ((payload.attachments || []).some((name) => /\.zip|\.xlsm|\.exe/i.test(name)) ? 14 : 0));
-  const threatType = score >= 60 ? "Bank credential phishing" : "No email threat detected";
+  const threatType = score >= 51 ? "Bank credential phishing" : "No email threat detected";
   const phrases = highlightTerms(text);
   const reasons =
-    score >= 60
+    score >= 51
       ? ["Email uses urgency, credential requests, suspicious links, or unrealistic investment promises."]
       : ["Email content does not contain strong phishing language in demo analysis."];
   return buildScan({
@@ -151,10 +153,10 @@ function buildEmailScan(payload, { sourceLabel }) {
     input: payload.subject || payload.sender || payload.content.slice(0, 80),
     threatType,
     riskScore: score || 16,
-    confidence: score >= 60 ? 0.96 : 0.7,
+    confidence: score >= 51 ? 0.96 : 0.7,
     reasons,
     recommendation:
-      score >= 60
+      score >= 51
         ? "Do not click links, open attachments, or share OTP. Report the email for review."
         : "No immediate threat detected. Verify unusual requests through official channels.",
     extra: {
@@ -170,9 +172,9 @@ function buildEmailScan(payload, { sourceLabel }) {
 function buildImageScan(payload, { sourceLabel }) {
   const text = `${payload.fileName} ${payload.ocrText}`;
   const score = clamp(scoreText(text) + (/guaranteed|telegram|whatsapp|allotment/i.test(text) ? 18 : 0));
-  const threatType = score >= 60 ? "Fake investment advertisement" : "No image threat detected";
+  const threatType = score >= 51 ? "Fake investment advertisement" : "No image threat detected";
   const reasons =
-    score >= 60
+    score >= 51
       ? ["OCR text contains fake investment, verification, or social-channel solicitation signals."]
       : ["Image text appears consistent with investor education or routine communication."];
   return buildScan({
@@ -180,10 +182,10 @@ function buildImageScan(payload, { sourceLabel }) {
     input: payload.fileName,
     threatType,
     riskScore: score || 18,
-    confidence: score >= 60 ? 0.93 : 0.68,
+    confidence: score >= 51 ? 0.93 : 0.68,
     reasons,
     recommendation:
-      score >= 60
+      score >= 51
         ? "Do not follow links or contact details in the creative. Verify offers on official portals."
         : "No immediate image-based fraud action required.",
     extra: {
@@ -205,7 +207,7 @@ function buildScan({ scanType, input, threatType, riskScore, confidence, reasons
   const summary = `${label(scanType)} scan completed with ${threatLevel} risk.`;
   const reason = reasons[0];
   const threatExplanation =
-    riskScore >= 60
+    riskScore >= 51
       ? `The analysis classified this as **${threatType}** because the submitted content matches known phishing or investor-fraud patterns.`
       : `The analysis classified this as **${threatType}** because high-risk fraud signals were not present.`;
   const markdown = [
@@ -227,15 +229,18 @@ function buildScan({ scanType, input, threatType, riskScore, confidence, reasons
     scan_type: scanType,
     risk_score: riskScore,
     threat_level: threatLevel,
+    risk_level: threatLevel,
+    category: extra.category,
+    safe_to_visit: extra.safe_to_visit,
     threat_type: threatType,
     confidence,
     reasons,
     indicators: reasons.map((detail, index) => ({
       code: `demo_signal_${index + 1}`,
-      label: riskScore >= 60 ? "Demo threat signal" : "Demo safe signal",
+      label: riskScore >= 51 ? "Demo threat signal" : "Demo safe signal",
       detail,
-      severity: riskScore >= 60 ? "high" : "low",
-      weight: riskScore >= 60 ? 24 : 6,
+      severity: riskScore >= 51 ? "high" : "low",
+      weight: riskScore >= 51 ? 24 : 6,
     })),
     recommendation,
     explanation: markdown,
@@ -344,9 +349,9 @@ function safeHost(url) {
 }
 
 function levelForScore(score) {
-  if (score >= 85) return "Critical";
-  if (score >= 60) return "High";
-  if (score >= 35) return "Medium";
+  if (score >= 91) return "Critical";
+  if (score >= 76) return "High";
+  if (score >= 51) return "Medium";
   return "Low";
 }
 

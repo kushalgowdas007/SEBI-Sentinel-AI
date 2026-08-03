@@ -57,11 +57,11 @@ class RiskScoringEngine:
     ) -> int:
         weighted = evidence_score * 0.45 + model_score * 0.55
 
-        if evidence_score >= 70:
+        if evidence_score >= 76:
             weighted = max(weighted, evidence_score - 6)
-        if model_score >= 70:
+        if model_score >= 76:
             weighted = max(weighted, model_score - 8)
-        if indicators and model_score < 35:
+        if indicators and model_score < 51:
             weighted = max(weighted, evidence_score)
 
         return clamp_score(weighted)

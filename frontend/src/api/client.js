@@ -5,15 +5,24 @@ import { env } from "@/utils/env";
 export const apiClient = axios.create({
   baseURL: env.apiBaseUrl,
   timeout: 30000,
-  headers: {
-    "Content-Type": "application/json",
-  },
 });
 
-apiClient.interceptors.request.use((config) => ({
-  ...config,
-  baseURL: localStorage.getItem("sentinel:apiBaseUrl") || env.apiBaseUrl,
-}));
+apiClient.interceptors.request.use((config) => {
+  const configuredBaseUrl = localStorage.getItem("sentinel:apiBaseUrl") || env.apiBaseUrl;
+  const headers = { ...(config.headers || {}) };
+
+  if (config.data instanceof FormData) {
+    delete headers["Content-Type"];
+  } else if (!headers["Content-Type"]) {
+    headers["Content-Type"] = "application/json";
+  }
+
+  return {
+    ...config,
+    baseURL: configuredBaseUrl.trim().replace(/\/+$/, ""),
+    headers,
+  };
+});
 
 apiClient.interceptors.response.use(
   (response) => response,

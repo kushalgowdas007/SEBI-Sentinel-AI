@@ -65,6 +65,14 @@ Open:
 http://127.0.0.1:5173
 ```
 
+If the backend is running on a different port, create `frontend/.env` and set:
+
+```env
+VITE_API_BASE_URL=http://127.0.0.1:8001
+```
+
+You can also update the API Base URL from the Settings screen. Restart the frontend after changing `.env`.
+
 ## Demo Credentials
 
 ```text

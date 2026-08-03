@@ -74,13 +74,13 @@ export function calculateRiskScore(distribution = {}) {
 }
 
 export function getRiskLabel(score) {
-  if (score >= 85) {
+  if (score >= 91) {
     return "Critical";
   }
-  if (score >= 60) {
+  if (score >= 76) {
     return "High";
   }
-  if (score >= 35) {
+  if (score >= 51) {
     return "Medium";
   }
   return "Low";

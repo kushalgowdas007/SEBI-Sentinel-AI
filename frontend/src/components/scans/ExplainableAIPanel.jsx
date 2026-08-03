@@ -36,8 +36,9 @@ export function ExplainableAIPanel({ result }) {
         eyebrow={panel?.provider === "gemini" ? "Gemini generated" : "AI explanation"}
         action={<BrainCircuit className="h-5 w-5 text-sky-300" aria-hidden="true" />}
       />
-      <div className="mb-5 grid gap-3 md:grid-cols-4">
+      <div className="mb-5 grid gap-3 md:grid-cols-5">
         <Insight label="Threat Summary" value={panel?.summary || result.threat_type} />
+        <Insight label="Category" value={result.category || result.metadata?.category || result.threat_type} />
         <Insight label="Risk Level" value={result.threat_level} accent={color} />
         <Insight label="Confidence" value={`${Math.round((result.confidence || 0) * 100)}%`} />
         <Insight label="Recommended Action" value={result.recommendation} />

@@ -97,6 +97,20 @@ class URLScanResponse(BaseScanResponse):
     scan_type: ScanType = ScanType.url
     scanned_url: str
     normalized_host: str
+    category: Literal[
+        "Safe",
+        "Phishing",
+        "Malware",
+        "Scam",
+        "Piracy",
+        "Adult",
+        "Gambling",
+        "Fake Investment",
+        "Suspicious",
+        "Unknown",
+    ] = "Unknown"
+    risk_level: ThreatLevel
+    safe_to_visit: bool
 
 
 class EmailScanResponse(BaseScanResponse):

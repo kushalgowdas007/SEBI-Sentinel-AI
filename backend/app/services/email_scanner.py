@@ -192,7 +192,7 @@ class EmailScannerService:
         threat_level = assessment.threat_level
         reasons = assessment.reasons
         threat_type = self._threat_type(indicators)
-        if not indicators and score >= 35:
+        if not indicators and score >= 51:
             threat_type = ai_prediction.threat
         recommendation = self._recommend(threat_level)
         confidence = assessment.confidence

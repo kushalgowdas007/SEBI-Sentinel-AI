@@ -19,11 +19,11 @@ export default function SettingsPage() {
 
   const save = (event) => {
     event.preventDefault();
-    Object.entries(settings).forEach(([key, value]) => {
-      if (key !== "demoMode") {
-        localStorage.setItem(`sentinel:${key}`, value);
-      }
-    });
+    const apiBaseUrl = settings.apiBaseUrl.trim().replace(/\/+$/, "");
+    localStorage.setItem("sentinel:apiBaseUrl", apiBaseUrl || env.apiBaseUrl);
+    localStorage.setItem("sentinel:autoRefresh", settings.autoRefresh);
+    localStorage.setItem("sentinel:reportFormat", settings.reportFormat);
+    setSettings((current) => ({ ...current, apiBaseUrl: apiBaseUrl || env.apiBaseUrl }));
     setDemoMode(settings.demoMode);
     notify({ title: "Settings saved", message: "Workspace preferences updated.", type: "success" });
   };

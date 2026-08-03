@@ -1,4 +1,3 @@
-import hashlib
 import pickle
 from pathlib import Path
 from urllib.parse import urlparse
@@ -90,9 +89,9 @@ class URLPhishingDetectionService:
         if not indicators:
             base_score = self._feature_score(url)
 
-        score = clamp_score(base_score + self._stable_jitter(url, spread=7))
+        score = clamp_score(base_score)
         confidence = confidence_from_score(score, len(indicators))
-        threat = "Mock-detected phishing URL" if score >= 35 else "No URL phishing detected"
+        threat = "Heuristic phishing URL" if score >= 51 else "No URL phishing detected"
         reason = self._mock_reason(host, parsed.path, indicators, score)
 
         return AIServiceResult(
@@ -104,7 +103,7 @@ class URLPhishingDetectionService:
             source="mock",
             model_name="mock-url-phishing-v1",
             metadata={
-                "fallback_reason": self._load_error,
+                "fallback_reason": self._load_error or "Using deterministic offline URL analysis",
                 "host": host,
                 "url_length": len(url),
                 "indicator_count": len(indicators),
@@ -131,24 +130,19 @@ class URLPhishingDetectionService:
         return score
 
     @staticmethod
-    def _stable_jitter(value: str, *, spread: int) -> int:
-        digest = hashlib.sha256(value.encode("utf-8")).hexdigest()
-        return int(digest[:2], 16) % (spread * 2 + 1) - spread
-
-    @staticmethod
     def _mock_reason(host: str, path: str, indicators: list[EvidenceItem], score: int) -> str:
         if indicators:
-            labels = ", ".join(indicator.label.lower() for indicator in indicators[:3])
-            return f"The fallback URL model matched phishing indicators such as {labels}."
-        if score >= 35:
-            return f"The fallback URL model found suspicious structural signals in {host or path}."
-        return "The fallback URL model found no strong phishing structure in the submitted URL."
+            labels = ", ".join(indicator.label.lower() for indicator in indicators[:4])
+            return f"The offline URL engine matched cyber indicators such as {labels}."
+        if score >= 51:
+            return f"The offline URL engine found suspicious structural signals in {host or path}."
+        return "The offline URL engine found no strong phishing structure in the submitted URL."
 
     @staticmethod
     def _recommend(score: int) -> str:
-        if score >= 60:
+        if score >= 76:
             return "Block this URL and verify the destination through an official channel."
-        if score >= 35:
+        if score >= 51:
             return "Open only after independently confirming the domain and destination."
         return "No immediate action required, but keep normal browsing safeguards enabled."
 

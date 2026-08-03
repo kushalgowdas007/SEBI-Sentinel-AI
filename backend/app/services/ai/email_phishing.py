@@ -1,4 +1,3 @@
-import hashlib
 import pickle
 from pathlib import Path
 
@@ -107,9 +106,9 @@ class EmailPhishingDetectionService:
         if not indicators:
             base_score = self._text_feature_score(text, sender=sender, attachments=attachments)
 
-        score = clamp_score(base_score + self._stable_jitter(text, spread=6))
+        score = clamp_score(base_score)
         confidence = confidence_from_score(score, len(indicators))
-        threat = "Mock-detected phishing email" if score >= 35 else "No email phishing detected"
+        threat = "Heuristic phishing email" if score >= 51 else "No email phishing detected"
         reason = self._mock_reason(text, indicators, score)
 
         return AIServiceResult(
@@ -121,7 +120,7 @@ class EmailPhishingDetectionService:
             source="mock",
             model_name="mock-email-phishing-v1",
             metadata={
-                "fallback_reason": self._load_error,
+                "fallback_reason": self._load_error or "Using deterministic offline email analysis",
                 "indicator_count": len(indicators),
                 "url_count": len(extract_urls(text)),
                 "attachment_count": len(attachments),
@@ -164,24 +163,19 @@ class EmailPhishingDetectionService:
         return score
 
     @staticmethod
-    def _stable_jitter(value: str, *, spread: int) -> int:
-        digest = hashlib.sha256(value.encode("utf-8")).hexdigest()
-        return int(digest[:2], 16) % (spread * 2 + 1) - spread
-
-    @staticmethod
     def _mock_reason(text: str, indicators: list[EvidenceItem], score: int) -> str:
         if indicators:
             labels = ", ".join(indicator.label.lower() for indicator in indicators[:3])
-            return f"The fallback email model matched phishing indicators such as {labels}."
-        if score >= 35:
-            return "The fallback email model found suspicious urgency, credential, or investment-scam language."
-        return "The fallback email model found no strong phishing language in the submitted message."
+            return f"The offline email engine matched phishing indicators such as {labels}."
+        if score >= 51:
+            return "The offline email engine found suspicious urgency, credential, or investment-scam language."
+        return "The offline email engine found no strong phishing language in the submitted message."
 
     @staticmethod
     def _recommend(score: int) -> str:
-        if score >= 60:
+        if score >= 76:
             return "Do not click links, open attachments, or share OTP; report this email."
-        if score >= 35:
+        if score >= 51:
             return "Verify the sender and links through official channels before responding."
         return "No immediate threat detected. Continue monitoring for unusual requests."
 

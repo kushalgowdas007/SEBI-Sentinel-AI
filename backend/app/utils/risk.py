@@ -7,11 +7,11 @@ def clamp_score(score: int | float) -> int:
 
 def classify_risk(score: int | float) -> ThreatLevel:
     normalized = clamp_score(score)
-    if normalized >= 85:
+    if normalized >= 91:
         return ThreatLevel.critical
-    if normalized >= 60:
+    if normalized >= 76:
         return ThreatLevel.high
-    if normalized >= 35:
+    if normalized >= 51:
         return ThreatLevel.medium
     return ThreatLevel.low
 

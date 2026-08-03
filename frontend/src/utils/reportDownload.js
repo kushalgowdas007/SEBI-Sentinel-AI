@@ -27,6 +27,9 @@ function markdownToHtml(markdown = "") {
 function reportToHtml(report) {
   const explainable = report.explainable_ai;
   const threat = report.threat_type || report.ai_output?.Threat || "Not available";
+  const category = report.category || report.metadata?.category || "Not available";
+  const safeToVisit =
+    typeof report.safe_to_visit === "boolean" ? (report.safe_to_visit ? "Yes" : "No") : "Review required";
   const riskScore = report.risk_score ?? report.ai_output?.["Risk Score"] ?? "Not available";
   const confidence = Math.round((report.confidence || report.ai_output?.Confidence || 0) * 100);
   const recommendation = report.recommendation || report.ai_output?.Recommendation || "Not available";
@@ -64,9 +67,11 @@ function reportToHtml(report) {
     </header>
     <section class="meta">
       <div class="card"><div class="label">Threat</div><div class="value">${escapeHtml(threat)}</div></div>
+      <div class="card"><div class="label">Category</div><div class="value">${escapeHtml(category)}</div></div>
       <div class="card"><div class="label">Risk Score</div><div class="value">${escapeHtml(riskScore)}</div></div>
       <div class="card"><div class="label">Level</div><div class="value">${escapeHtml(report.threat_level || "Not available")}</div></div>
       <div class="card"><div class="label">Confidence</div><div class="value">${confidence}%</div></div>
+      <div class="card"><div class="label">Safe to Visit</div><div class="value">${escapeHtml(safeToVisit)}</div></div>
     </section>
     <section class="card" style="margin-top:18px">
       <h2>Recommendation</h2>
